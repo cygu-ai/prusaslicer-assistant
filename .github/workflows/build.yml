@@ -10,6 +10,9 @@ on:
       tag:
         description: 'Version à compiler, par exemple version_3.0.0-beta1 (vide : la plus récente)'
         required: false
+      run:
+        description: 'Numéro d''une compilation à tester et publier sans recompiler (vide : compiler)'
+        required: false
 
 permissions:
   contents: read
@@ -53,7 +56,7 @@ jobs:
 
   deps:
     needs: version
-    if: needs.version.outputs.build == 'true'
+    if: needs.version.outputs.build == 'true' && !inputs.run
     runs-on: windows-2022
     timeout-minutes: 355
     outputs:
@@ -160,6 +163,44 @@ jobs:
           name: PrusaSlicer-assistant
           path: C:\out\*
           retention-days: 14
+
+  test:
+    needs: [version, deps, app]
+    if: ${{ !cancelled() && needs.version.outputs.build == 'true' && (needs.app.result == 'success' || inputs.run) }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: agent
+      - uses: actions/download-artifact@v8
+        with:
+          name: PrusaSlicer-assistant
+          path: C:\out
+          run-id: ${{ inputs.run || github.run_id }}
+          github-token: ${{ github.token }}
+      # The official package has older Microsoft libraries than the compiler used here needs.
+      - name: Met à jour les bibliothèques Microsoft
+        run: |
+          $crt = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT' -Directory | Sort-Object { [version]$_.Parent.Parent.Name } | Select-Object -Last 1
+          if (-not $crt) { throw 'Microsoft.VC143.CRT not found' }
+          Copy-Item "$($crt.FullName)\*.dll" C:\out\PrusaSlicer-assistant -Force
+          Get-ChildItem C:\out\PrusaSlicer-assistant\*.dll | ForEach-Object { "$($_.Name) $($_.VersionInfo.FileVersion)" }
+      # Before the test, which can leave files next to the program.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PrusaSlicer-assistant-final
+          path: C:\out\*
+          retention-days: 14
       - name: Vérifie le panneau dans l'application
         run: ./agent/ci/smoke.ps1 -App C:\out\PrusaSlicer-assistant -Agent "$pwd\agent" -Shots C:\shots
       - uses: actions/upload-artifact@v7
@@ -171,7 +212,8 @@ jobs:
           retention-days: 14
 
   publish:
-    needs: [version, app]
+    needs: [version, test]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -179,7 +221,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: PrusaSlicer-assistant
+          name: PrusaSlicer-assistant-final
           path: out
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -198,7 +240,7 @@ jobs:
           for n in $(gh issue list --state open --search "\"$RELEASE\" in:title" --json number --jq '.[].number'); do gh issue close "$n" --comment "Compilation réussie."; done
 
   report:
-    needs: [version, deps, app, publish]
+    needs: [version, deps, app, test, publish]
     if: failure() && needs.version.outputs.release != ''
     runs-on: ubuntu-latest
     permissions:
