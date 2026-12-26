@@ -34,6 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WANTED: ${{ inputs.tag }}
+          EVENT: ${{ github.event_name }}
         run: |
           tag="$WANTED"
           if [ -z "$tag" ]; then
@@ -44,7 +45,7 @@ jobs:
           panel=$(cat prusaslicer/apply.mjs prusaslicer/overlay/* | sha256sum | cut -c1-8)
           release="${tag#version_}-assistant-$panel"
           build=true
-          if [ -z "$WANTED" ]; then
+          if [ "$EVENT" = schedule ]; then
             if gh release view "$release" >/dev/null 2>&1; then build=false; fi
             if [ -n "$(gh issue list --state open --search "\"$release\" in:title" --json number --jq '.[].number')" ]; then build=false; fi
           fi
@@ -72,13 +73,22 @@ jobs:
           path: C:\deps\destdir
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
+      # Only the Microsoft tools: the runner also has MinGW and Perl compilers, which CMake would mix in.
+      - name: Prépare les outils
+        run: |
+          Set-Content msvc.cmd -Encoding ascii -Value @(
+            "@set `"PATH=$(Split-Path (Get-Command python).Source);C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Program Files\CMake\bin;C:\Program Files\Git\cmd;C:\tools`""
+            '@call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"')
+          New-Item -ItemType Directory -Force C:\tools | Out-Null
+          Copy-Item "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" C:\tools
+          if (Test-Path C:\mingw64) { Rename-Item C:\mingw64 mingw64-unused }
       - name: Compile les bibliothèques
         if: steps.cache.outputs.cache-hit != 'true'
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call "%GITHUB_WORKSPACE%\msvc.cmd" || exit /b 1
           cmake -S deps -B C:\deps -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF || exit /b 1
-          cmake --build C:\deps -- -j1 || exit /b 1
+          cmake --build C:\deps -- -j1 -k 0 || exit /b 1
       - uses: actions/cache/save@v6
         if: steps.cache.outputs.cache-hit != 'true'
         with:
@@ -116,20 +126,29 @@ jobs:
           path: C:\deps\destdir
           key: ${{ needs.deps.outputs.key }}
           fail-on-cache-miss: true
+      # Only the Microsoft tools: the runner also has MinGW and Perl compilers, which CMake would mix in.
+      - name: Prépare les outils
+        run: |
+          Set-Content msvc.cmd -Encoding ascii -Value @(
+            "@set `"PATH=$(Split-Path (Get-Command python).Source);C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Program Files\CMake\bin;C:\Program Files\Git\cmd;C:\tools`""
+            '@call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"')
+          New-Item -ItemType Directory -Force C:\tools | Out-Null
+          Copy-Item "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" C:\tools
+          if (Test-Path C:\mingw64) { Rename-Item C:\mingw64 mingw64-unused }
       - name: Configure
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call "%GITHUB_WORKSPACE%\msvc.cmd" || exit /b 1
           cmake -S ps -B C:\b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/deps/destdir/usr/local -DSLIC3R_BUILD_TESTS=OFF -DSLIC3R_RELEASE_DEBUG_SYMBOLS=OFF || exit /b 1
       - name: Compile le panneau seul (échoue vite s'il ne convient plus)
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call "%GITHUB_WORKSPACE%\msvc.cmd" || exit /b 1
           cmake --build C:\b --target src/slic3r-app-desktop/CMakeFiles/slic3r-app-desktop.dir/src/Slic3r/App/Desktop/AssistantPanel.cpp.obj || exit /b 1
       - name: Compile PrusaSlicer
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          call "%GITHUB_WORKSPACE%\msvc.cmd" || exit /b 1
           cmake --build C:\b --target slic3r-app-launcher || exit /b 1
       - name: Assemble avec les ressources officielles de la même version
         env:
@@ -156,6 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -175,6 +195,7 @@ jobs:
           EOF
           gh release delete "$RELEASE" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$RELEASE" "PrusaSlicer-$RELEASE.zip" --target "$GITHUB_SHA" --title "PrusaSlicer $RELEASE" --notes-file notes.md
+          for n in $(gh issue list --state open --search "\"$RELEASE\" in:title" --json number --jq '.[].number'); do gh issue close "$n" --comment "Compilation réussie."; done
 
   report:
     needs: [version, deps, app, publish]
