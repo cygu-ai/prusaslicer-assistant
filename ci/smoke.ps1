@@ -1,4 +1,4 @@
-﻿# Opens the compiled PrusaSlicer with a throwaway profile and checks that its panel shows the chat.
+# Opens the compiled PrusaSlicer with a throwaway profile and checks that its panel shows the chat.
 # Then runs the self-test through the MCP server. No AI account is needed.
 param([Parameter(Mandatory)] [string] $App, [Parameter(Mandatory)] [string] $Agent, [Parameter(Mandatory)] [string] $Shots, [switch] $HardwareGl)
 $ErrorActionPreference = 'Stop'
@@ -29,9 +29,12 @@ function Save-Screen($name) {
     } catch { Write-Host "Pas de capture : $_" }
 }
 
-$options = @('--datadir', "`"$work\data`"")
-if (-not $HardwareGl) { $options += '--sw-renderer' }
-$ps = Start-Process "$App\PrusaSlicer.exe" $options -PassThru
+# A machine without a graphics card needs the software renderer of the package. PrusaSlicer 3.0 beta
+# reads --sw-renderer but does nothing with it, so the library goes next to the program for this test.
+$software = "$App\opengl32.dll"
+if (-not $HardwareGl) { Copy-Item "$App\mesa\opengl32.dll" $software }
+$ps = Start-Process "$App\PrusaSlicer.exe" @('--datadir', "`"$work\data`"") -PassThru -RedirectStandardOutput "$work\out.txt" -RedirectStandardError "$work\err.txt"
+$null = $ps.Handle # Keeps the exit code readable.
 $failed = $false
 try {
     node "$Agent\src\selftest.mjs" --url http://127.0.0.1:16193/mcp --wait 120 --edit
@@ -55,7 +58,11 @@ try {
     Save-Screen 'panneau'
     if ($ps.HasExited) { Write-Host "ÉCHEC  PrusaSlicer s'est arrêté (code $($ps.ExitCode))"; $failed = $true }
 } finally {
-    if (-not $ps.HasExited) { $ps.Kill() }
+    if (-not $ps.HasExited) { $ps.Kill(); $ps.WaitForExit() }
+    if (-not $HardwareGl) { Remove-Item $software -Force -ErrorAction Continue }
     try { Stop-Process -Id (Get-Content "$work\home\service.json" -Raw | ConvertFrom-Json).pid } catch { }
 }
-if ($failed) { exit 1 }
+if ($failed) {
+    foreach ($file in 'err.txt', 'out.txt') { Write-Host "--- $file"; Get-Content "$work\$file" -Tail 60 | Out-Host }
+    exit 1
+}
