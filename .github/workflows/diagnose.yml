@@ -1,0 +1,60 @@
+# Finds out why an already compiled PrusaSlicer does not start, without compiling it again.
+name: Diagnostic de démarrage
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: 'Numéro de la compilation à examiner'
+        required: true
+        default: '51949927760'
+      tag:
+        description: 'Version officielle qui sert de témoin'
+        required: true
+        default: 'version_3.0.0-beta1'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  diagnose:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: agent
+      - uses: actions/download-artifact@v8
+        with:
+          name: PrusaSlicer-assistant
+          path: C:\built
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Télécharge la version officielle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download $env:TAG --repo prusa3d/PrusaSlicer --pattern '*.zip' --dir C:\official
+          if ($LASTEXITCODE) { exit 1 }
+          Expand-Archive (Get-ChildItem C:\official -Filter *.zip)[0].FullName C:\official\x
+      - name: Démarre chaque version
+        timeout-minutes: 15
+        run: |
+          $official = (Get-ChildItem C:\official\x -Recurse -Filter PrusaSlicer.exe)[0].DirectoryName
+          $app = (Get-ChildItem C:\built -Recurse -Filter PrusaSlicer.exe)[0].DirectoryName
+          ./agent/ci/diagnose.ps1 -App $app -Official $official -Agent "$pwd\agent" -Shots C:\shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures
+          path: C:\shots
+          if-no-files-found: ignore
+          retention-days: 14
