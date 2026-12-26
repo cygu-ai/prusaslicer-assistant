@@ -1,6 +1,7 @@
 # Opens the compiled PrusaSlicer with a throwaway profile and checks that its panel shows the chat.
 # Then runs the self-test through the MCP server. No AI account is needed.
-param([Parameter(Mandatory)] [string] $App, [Parameter(Mandatory)] [string] $Agent, [Parameter(Mandatory)] [string] $Shots, [switch] $HardwareGl)
+# -SoftwareGl: folder of a recent Mesa, for a machine without a graphics card.
+param([Parameter(Mandatory)] [string] $App, [Parameter(Mandatory)] [string] $Agent, [Parameter(Mandatory)] [string] $Shots, [string] $SoftwareGl)
 $ErrorActionPreference = 'Stop'
 
 $work = Join-Path ([IO.Path]::GetTempPath()) "smoke-$PID"
@@ -29,20 +30,33 @@ function Save-Screen($name) {
     } catch { Write-Host "Pas de capture : $_" }
 }
 
-# A machine without a graphics card needs the software renderer of the package. PrusaSlicer 3.0 beta
-# reads --sw-renderer but does nothing with it, so the library goes next to the program for this test.
-$software = "$App\opengl32.dll"
-if (-not $HardwareGl) { Copy-Item "$App\mesa\opengl32.dll" $software }
+# PrusaSlicer 3.0 beta reads --sw-renderer but does nothing with it, and the Mesa of its package (2016)
+# crashes with it. So a recent one goes next to the program for this test.
+$software = @()
+if ($SoftwareGl) {
+    foreach ($name in 'opengl32.dll', 'libgallium_wgl.dll') {
+        Copy-Item "$SoftwareGl\$name" "$App\$name"
+        $software += "$App\$name"
+    }
+    $env:PATH = "$SoftwareGl;$env:PATH"
+    $env:GALLIUM_DRIVER = 'llvmpipe'
+}
+$started = Get-Date
 $ps = Start-Process "$App\PrusaSlicer.exe" @('--datadir', "`"$work\data`"") -PassThru -RedirectStandardOutput "$work\out.txt" -RedirectStandardError "$work\err.txt"
 $null = $ps.Handle # Keeps the exit code readable.
 $failed = $false
 try {
-    node "$Agent\src\selftest.mjs" --url http://127.0.0.1:16193/mcp --wait 120 --edit
+    # Stops waiting as soon as the program stops.
+    foreach ($i in 1..60) {
+        if ($ps.HasExited -or (Get-NetTCPConnection -LocalPort 16193 -State Listen -ErrorAction Ignore)) { break }
+        Start-Sleep 1
+    }
+    node "$Agent\src\selftest.mjs" --url http://127.0.0.1:16193/mcp --wait 5 --edit
     if ($LASTEXITCODE) { $failed = $true }
 
     # The page of the panel is connected when the service counts a client.
     $clients = 0
-    foreach ($i in 1..60) {
+    foreach ($i in 1..30) {
         try {
             $s = Get-Content "$work\home\service.json" -Raw | ConvertFrom-Json
             $r = Invoke-WebRequest "http://127.0.0.1:$($s.port)/health" -Headers @{ Authorization = "Bearer $($s.token)" } -UseBasicParsing -TimeoutSec 3
@@ -59,10 +73,11 @@ try {
     if ($ps.HasExited) { Write-Host "ÉCHEC  PrusaSlicer s'est arrêté (code $($ps.ExitCode))"; $failed = $true }
 } finally {
     if (-not $ps.HasExited) { $ps.Kill(); $ps.WaitForExit() }
-    if (-not $HardwareGl) { Remove-Item $software -Force -ErrorAction Continue }
+    if ($software) { Remove-Item $software -Force -ErrorAction Continue }
     try { Stop-Process -Id (Get-Content "$work\home\service.json" -Raw | ConvertFrom-Json).pid } catch { }
 }
 if ($failed) {
-    foreach ($file in 'err.txt', 'out.txt') { Write-Host "--- $file"; Get-Content "$work\$file" -Tail 60 | Out-Host }
+    foreach ($file in 'err.txt', 'out.txt') { Write-Host "--- $file"; Get-Content "$work\$file" | Where-Object { $_ -notmatch 'OpenGL Extensions' } | Select-Object -Unique | Select-Object -Last 40 | Out-Host }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = $started } -ErrorAction Ignore | ForEach-Object { Write-Host $_.Message }
     exit 1
 }
