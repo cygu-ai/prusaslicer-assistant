@@ -345,7 +345,7 @@ const flat = (options = []) => options.flatMap((o) => o.options ?? [o]).map((o) 
 function explain(e) {
   const m = e?.message ?? String(e);
   return /auth|login|logged/i.test(m)
-    ? `Claude n'est pas connecté. Connectez-vous avec Claude Code, puis réessayez. (${m})` : m;
+    ? `Connexion à Claude refusée. Vérifiez votre clé API Anthropic (variable ANTHROPIC_API_KEY, voir le README), puis relancez l'assistant. (${m})` : m;
 }
 
 async function readBody(req, limit = 8 << 20) {
