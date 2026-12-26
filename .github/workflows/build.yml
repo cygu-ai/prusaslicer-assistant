@@ -1,0 +1,193 @@
+# Builds PrusaSlicer for Windows with the assistant panel, for each new 3.x version.
+# A failed version is reported in an issue and not tried again on its own; older builds stay available.
+name: PrusaSlicer avec assistant
+
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version à compiler, par exemple version_3.0.0-beta1 (vide : la plus récente)'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      release: ${{ steps.pick.outputs.release }}
+      build: ${{ steps.pick.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.tag }}
+        run: |
+          tag="$WANTED"
+          if [ -z "$tag" ]; then
+            tag=$(gh api 'repos/prusa3d/PrusaSlicer/releases?per_page=50' --jq \
+              '[.[] | select(.draft | not) | .tag_name | select(test("^version_([3-9]|[1-9][0-9]+)\\.") and (test("alpha") | not))][0] // ""')
+          fi
+          [[ "$tag" =~ ^version_[0-9A-Za-z.+-]+$ ]] || { echo "::error::Version introuvable ou invalide"; exit 1; }
+          panel=$(cat prusaslicer/apply.mjs prusaslicer/overlay/* | sha256sum | cut -c1-8)
+          release="${tag#version_}-assistant-$panel"
+          build=true
+          if [ -z "$WANTED" ]; then
+            if gh release view "$release" >/dev/null 2>&1; then build=false; fi
+            if [ -n "$(gh issue list --state open --search "\"$release\" in:title" --json number --jq '.[].number')" ]; then build=false; fi
+          fi
+          printf 'tag=%s\nrelease=%s\nbuild=%s\n' "$tag" "$release" "$build" | tee -a "$GITHUB_OUTPUT"
+
+  deps:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 355
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: prusa3d/PrusaSlicer
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+          persist-credentials: false
+      - id: key
+        shell: bash
+        run: echo "key=deps-1-$(git rev-parse HEAD:deps)-$(git rev-parse HEAD:cmake)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: C:\deps\destdir
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: Compile les bibliothèques
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S deps -B C:\deps -G Ninja -DCMAKE_BUILD_TYPE=Release -DDEP_DEBUG=OFF || exit /b 1
+          cmake --build C:\deps -- -j1 || exit /b 1
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: C:\deps\destdir
+          key: ${{ steps.key.outputs.key }}
+
+  app:
+    needs: [version, deps]
+    runs-on: windows-2022
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: agent
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: prusa3d/PrusaSlicer
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+          path: ps
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Teste le service
+        working-directory: agent
+        run: |
+          npm ci --ignore-scripts
+          if ($LASTEXITCODE) { exit 1 }
+          npm test
+      - name: Ajoute le panneau
+        run: node agent/prusaslicer/apply.mjs ps
+      - uses: actions/cache/restore@v6
+        with:
+          path: C:\deps\destdir
+          key: ${{ needs.deps.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Configure
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake -S ps -B C:\b -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/deps/destdir/usr/local -DSLIC3R_BUILD_TESTS=OFF -DSLIC3R_RELEASE_DEBUG_SYMBOLS=OFF || exit /b 1
+      - name: Compile le panneau seul (échoue vite s'il ne convient plus)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --build C:\b --target src/slic3r-app-desktop/CMakeFiles/slic3r-app-desktop.dir/src/Slic3r/App/Desktop/AssistantPanel.cpp.obj || exit /b 1
+      - name: Compile PrusaSlicer
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --build C:\b --target slic3r-app-launcher || exit /b 1
+      - name: Assemble avec les ressources officielles de la même version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: ./agent/ci/package.ps1 -Tag $env:TAG -Build C:\b\src\slic3r-app-launcher -Out C:\out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PrusaSlicer-assistant
+          path: C:\out\*
+          retention-days: 14
+      - name: Vérifie le panneau dans l'application
+        run: ./agent/ci/smoke.ps1 -App C:\out\PrusaSlicer-assistant -Agent "$pwd\agent" -Shots C:\shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures
+          path: C:\shots
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    needs: [version, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: PrusaSlicer-assistant
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+          RELEASE: ${{ needs.version.outputs.release }}
+        run: |
+          (cd out && zip -qr "../PrusaSlicer-$RELEASE.zip" PrusaSlicer-assistant)
+          cat > notes.md <<EOF
+          Version non officielle de PrusaSlicer, avec le panneau de l'assistant. Exécutable non signé.
+
+          Source : [PrusaSlicer \`$TAG\`](https://github.com/prusa3d/PrusaSlicer/tree/$TAG) modifié par \`prusaslicer/apply.mjs\` de ce dépôt (commit $GITHUB_SHA). Licence AGPL-3.0.
+          EOF
+          gh release delete "$RELEASE" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$RELEASE" "PrusaSlicer-$RELEASE.zip" --target "$GITHUB_SHA" --title "PrusaSlicer $RELEASE" --notes-file notes.md
+
+  report:
+    needs: [version, deps, app, publish]
+    if: failure() && needs.version.outputs.release != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ needs.version.outputs.release }}
+        run: |
+          [ -n "$(gh issue list --state open --search "\"$RELEASE\" in:title" --json number --jq '.[].number')" ] && exit 0
+          gh issue create --title "Échec de compilation : $RELEASE" \
+            --body "Détails : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Les versions déjà publiées restent utilisables. Fermez ce ticket pour autoriser un nouvel essai automatique."
