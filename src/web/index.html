@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant PrusaSlicer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="who">
+    <h1>Assistant</h1>
+    <p id="status" role="status">Connexion…</p>
+  </div>
+  <button id="undo" title="Défaire la dernière modification dans PrusaSlicer" disabled>Défaire</button>
+  <button id="new" title="Effacer et recommencer une conversation">Nouveau</button>
+  <button id="settings-open" title="Connexion à PrusaSlicer">Réglages</button>
+</header>
+<div id="banner" hidden></div>
+<main id="log" aria-live="polite" tabindex="0">
+  <section id="empty">
+    <h2>Que voulez-vous imprimer ?</h2>
+    <p>Je vois le plateau ouvert et je peux le modifier avec votre accord.</p>
+    <div class="ideas">
+      <button>Vérifie mes réglages et dis-moi ce qui risque de rater</button>
+      <button>Compare le temps et le filament avec 10 % et 20 % de remplissage</button>
+      <button>Faut-il des supports pour cette pièce ?</button>
+    </div>
+  </section>
+</main>
+<div id="permissions"></div>
+<form id="composer">
+  <textarea id="input" rows="2" placeholder="Demandez quelque chose…" aria-label="Message"></textarea>
+  <div class="row">
+    <select id="mode" aria-label="Accord avant modification">
+      <option value="ask">Demander</option>
+      <option value="edits">Modifications</option>
+      <option value="all">Tout</option>
+    </select>
+    <span id="options"></span>
+    <span class="grow"></span>
+    <button type="button" id="stop" hidden>Arrêter</button>
+    <button type="submit" id="send" class="primary">Envoyer</button>
+  </div>
+</form>
+<dialog id="settings">
+  <form id="settings-form">
+    <h2>Connexion à PrusaSlicer</h2>
+    <ol>
+      <li>Dans PrusaSlicer, ouvrez <b>Preferences</b>, puis <b>Services</b>.</li>
+      <li>Cochez <b>Enable MCP server</b>.</li>
+      <li>Copiez la clé API et collez-la ici.</li>
+    </ol>
+    <label>Adresse <input id="url" required spellcheck="false"></label>
+    <label>Clé API <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="hint">La clé est chiffrée pour votre compte Windows et n'est pas transmise à l'agent.</p>
+    <p id="settings-error" role="alert"></p>
+    <div class="row"><span class="grow"></span>
+      <button type="button" id="settings-close">Fermer</button>
+      <button class="primary">Connecter</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
