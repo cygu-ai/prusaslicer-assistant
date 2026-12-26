@@ -201,8 +201,14 @@ jobs:
           name: PrusaSlicer-assistant-final
           path: C:\out\*
           retention-days: 14
+      # The runner has no graphics card. Signed packages of MSYS2, which the runner already has.
+      - name: Installe un rendu logiciel récent
+        run: |
+          C:\msys64\usr\bin\bash.exe -lc 'pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa'
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem C:\msys64\ucrt64\bin\opengl32.dll, C:\msys64\ucrt64\bin\libgallium_wgl.dll
       - name: Vérifie le panneau dans l'application
-        run: ./agent/ci/smoke.ps1 -App C:\out\PrusaSlicer-assistant -Agent "$pwd\agent" -Shots C:\shots
+        run: ./agent/ci/smoke.ps1 -App C:\out\PrusaSlicer-assistant -Agent "$pwd\agent" -Shots C:\shots -SoftwareGl C:\msys64\ucrt64\bin
       - uses: actions/upload-artifact@v7
         if: always()
         with:
