@@ -142,7 +142,7 @@ test('a refusal and a stop never reach PrusaSlicer', async () => {
   assert.ok(!calls.includes('delete_objects') && !calls.includes('add_shape'));
 });
 
-test('switching to Modifications releases a waiting edit, not a deletion', async () => {
+test('switching to Edits releases a waiting edit, not a deletion', async () => {
   const p = page();
   await p.wait((m) => m.type === 'state');
   p.send({ type: 'prompt', text: 'add_shape delete_objects' });
@@ -155,7 +155,7 @@ test('switching to Modifications releases a waiting edit, not a deletion', async
 test('the conversation survives a page reload, the key is never sent to the page', async () => {
   const p = page();
   await p.wait((m) => m.type === 'state');
-  p.send({ type: 'prompt', text: 'bonjour' });
+  p.send({ type: 'prompt', text: 'hello' });
   await lastTurnOver(p);
   p.ws.close();
   const again = page();
@@ -170,6 +170,6 @@ test('an agent that dies is reported and starts again', async () => {
   p.send({ type: 'prompt', text: 'crash' });
   await p.wait((m) => m.type === 'item' && m.item.error);
   await lastTurnOver(p);
-  p.send({ type: 'prompt', text: 'bonjour' });
+  p.send({ type: 'prompt', text: 'hello' });
   await p.wait((m) => m.type === 'item' && m.item.role === 'assistant');
 });
