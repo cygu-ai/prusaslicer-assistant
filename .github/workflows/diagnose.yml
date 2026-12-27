@@ -1,15 +1,15 @@
 # Finds out why an already compiled PrusaSlicer does not start, without compiling it again.
-name: Diagnostic de démarrage
+name: Startup diagnosis
 
 on:
   workflow_dispatch:
     inputs:
       run:
-        description: 'Numéro de la compilation à examiner'
+        description: 'Number of the run to examine'
         required: true
         default: '51949927760'
       tag:
-        description: 'Version officielle qui sert de témoin'
+        description: 'Official version used as the control'
         required: true
         default: 'version_3.0.0-beta1'
 
@@ -37,7 +37,7 @@ jobs:
           path: C:\built
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
-      - name: Télécharge la version officielle
+      - name: Download the official version
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
@@ -45,7 +45,7 @@ jobs:
           gh release download $env:TAG --repo prusa3d/PrusaSlicer --pattern '*.zip' --dir C:\official
           if ($LASTEXITCODE) { exit 1 }
           Expand-Archive (Get-ChildItem C:\official -Filter *.zip)[0].FullName C:\official\x
-      - name: Démarre chaque version
+      - name: Start each version
         timeout-minutes: 15
         run: |
           $official = (Get-ChildItem C:\official\x -Recurse -Filter PrusaSlicer.exe)[0].DirectoryName
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: captures
+          name: screenshots
           path: C:\shots
           if-no-files-found: ignore
           retention-days: 14
