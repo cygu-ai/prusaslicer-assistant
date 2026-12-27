@@ -345,7 +345,7 @@ const flat = (options = []) => options.flatMap((o) => o.options ?? [o]).map((o) 
 function explain(e) {
   const m = e?.message ?? String(e);
   return /auth|login|logged/i.test(m)
-    ? `Connexion à Claude refusée. Vérifiez votre clé API Anthropic (variable ANTHROPIC_API_KEY, voir le README), puis relancez l'assistant. (${m})` : m;
+    ? `Connexion à Claude refusée. Connectez-vous à Anthropic Console par la page web ou vérifiez votre clé API (ANTHROPIC_API_KEY), puis relancez l'assistant. Les étapes sont dans le README, partie Installation. (${m})` : m;
 }
 
 async function readBody(req, limit = 8 << 20) {
