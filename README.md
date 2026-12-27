@@ -15,6 +15,17 @@ Panel (C++, in PrusaSlicer) -> local service (Node) -> ACP agent (Claude)
 - The panel only shows the page of the service. It takes two files, plus three small additions to the PrusaSlicer code.
 - By default, the service asks for your approval before each change. The agent has no access to the terminal or to your files, and never receives the MCP key.
 
+## What it knows
+
+Four guides, based on the Prusa Knowledge Base, tell the assistant how to work. It reads the right one by itself when you ask it to:
+
+- check a print before you start it: supports, adhesion, thin walls;
+- choose settings for a material and a use;
+- compare settings: time, filament, strength;
+- fix a print defect: stringing, warping, visible layers and others.
+
+They are in the `skills` folder. To add one, put a `.md` file there that starts with a `description`, then restart the assistant.
+
 ## Installation (Windows)
 
 You need [Node.js](https://nodejs.org) 22 or later and a [Claude Console](https://platform.claude.com) account. The assistant is free, but Anthropic bills you for the use of the AI.
