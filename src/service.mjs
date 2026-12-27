@@ -9,6 +9,7 @@ import { loadConfig, protect, saveConfig, stateDir, unprotect } from './config.m
 import { Gate } from './gate.mjs';
 import { assertLoopback, McpClient } from './mcp.mjs';
 import { MODES, prusaToolName } from './policy.mjs';
+import { SKILL_TOOL } from './skills.mjs';
 
 const WEB = new URL('./web/', import.meta.url);
 const ASSETS = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/style.css': ['style.css', 'text/css'] };
@@ -114,7 +115,8 @@ export class Service {
     let item = this.#items.find((i) => i.callId === u.toolCallId);
     if (!item) {
       const name = prusaToolName(u._meta?.claudeCode?.toolName ?? u.name) ?? u.title ?? 'tool';
-      item = this.#add({ role: 'tool', callId: u.toolCallId, name, title: this.#mcp?.tools.get(name)?.title ?? name, status: 'pending', images: [] });
+      const tool = name === SKILL_TOOL.name ? SKILL_TOOL : this.#mcp?.tools.get(name);
+      item = this.#add({ role: 'tool', callId: u.toolCallId, name, title: tool?.title ?? name, status: 'pending', images: [] });
     }
     if (u.status) item.status = u.status;
     if (u.rawInput && Object.keys(u.rawInput).length) item.args = u.rawInput;

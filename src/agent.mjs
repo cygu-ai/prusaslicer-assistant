@@ -7,12 +7,15 @@ import { dirname, join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { client, methods, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk';
 import { MCP_NAME, prusaToolName } from './policy.mjs';
+import { SKILL_TOOL } from './skills.mjs';
 
 const SYSTEM_PROMPT = `You are the assistant built into PrusaSlicer. You help prepare 3D prints by driving the
 open application with its tools; the user sees every change live.
 - Answer in the user's language, briefly and concretely.
 - Start with get_state before you act. Look options up with search_options and read their value
   with get_config: guess neither their names nor the format of their values.
+- Before you check a print, choose or compare settings, or fix a print defect, read the matching
+  guide with ${SKILL_TOOL.name}, once per conversation. Follow it, but do not recite it.
 - Write a percentage the way get_config returns it, for example {"is_percent":true,"value":20}.
 - To compare settings, slice before and after, and give the time and the filament.
 - Change only what is asked. After a change, say what changed.

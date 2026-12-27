@@ -2,6 +2,7 @@
 // agrees. Because it sits at the tool boundary, no agent and no agent mode can go around it.
 import { EventEmitter } from 'node:events';
 import { decide, MCP_NAME } from './policy.mjs';
+import { readSkill, SKILL_TOOL } from './skills.mjs';
 
 const text = (t, isError = true) => ({ content: [{ type: 'text', text: t }], isError });
 
@@ -45,6 +46,7 @@ export class Gate extends EventEmitter {
   }
 
   async #call({ name, arguments: args = {} }, signal) {
+    if (name === SKILL_TOOL.name) return readSkill(args.skill); // ours, PrusaSlicer is not involved
     let mcp;
     try { mcp = await this.getMcp(); } catch (e) { return text(e.message); }
     if (!mcp.tools.has(name)) return text(`Unknown tool: ${name}`);
@@ -70,7 +72,7 @@ export class Gate extends EventEmitter {
           instructions: 'Controls the running PrusaSlicer. Call get_state first.',
         };
       case 'ping': return {};
-      case 'tools/list': return { tools: [...(await this.getMcp()).tools.values()] };
+      case 'tools/list': return { tools: [...(await this.getMcp()).tools.values(), SKILL_TOOL] };
       case 'tools/call': return this.#call(msg.params ?? {}, signal);
       default: throw Object.assign(new Error('Method not found'), { rpc: -32601 });
     }
