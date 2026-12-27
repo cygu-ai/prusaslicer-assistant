@@ -75,7 +75,7 @@ function markdown(src) {
 
 // ---- Conversation ----------------------------------------------------------------------------
 
-const STATUS = { pending: 'en cours', in_progress: 'en cours', completed: 'fait', failed: 'échec' };
+const STATUS = { pending: 'running', in_progress: 'running', completed: 'done', failed: 'failed' };
 
 function fill(entry) {
   const { item, node } = entry;
@@ -89,7 +89,7 @@ function fill(entry) {
       el('span', { className: `state ${item.status}`, textContent: STATUS[item.status] ?? item.status })));
     if (item.args) d.append(el('pre', { textContent: JSON.stringify(item.args, null, 2) }));
     if (item.result) d.append(el('pre', { textContent: item.result }));
-    node.replaceChildren(d, ...(item.images ?? []).map((src) => el('img', { src, alt: 'Vue de PrusaSlicer' })));
+    node.replaceChildren(d, ...(item.images ?? []).map((src) => el('img', { src, alt: 'View of PrusaSlicer' })));
   }
 }
 
@@ -97,7 +97,7 @@ function show(item) {
   let entry = items.get(item.id);
   if (!entry) {
     const node = item.role === 'thought'
-      ? el('details', {}, el('summary', { textContent: 'Réflexion' }), el('div'))
+      ? el('details', {}, el('summary', { textContent: 'Thinking' }), el('div'))
       : el('div');
     node.classList.add(item.role);
     entry = { node };
@@ -125,12 +125,12 @@ function clear() {
 
 function card(c) {
   const answer = (allow) => send({ type: 'permission', id: c.id, allow });
-  const node = el('section', { className: 'card' }, el('h2', { textContent: `Autoriser : ${c.title} ?` }));
+  const node = el('section', { className: 'card' }, el('h2', { textContent: `Allow: ${c.title}?` }));
   node.dataset.id = c.id;
   if (Object.keys(c.args ?? {}).length) node.append(el('pre', { textContent: JSON.stringify(c.args, null, 2) }));
   node.append(el('div', { className: 'row' },
-    el('button', { className: 'primary', textContent: 'Autoriser', onclick: () => answer(true) }),
-    el('button', { textContent: 'Refuser', onclick: () => answer(false) })));
+    el('button', { className: 'primary', textContent: 'Allow', onclick: () => answer(true) }),
+    el('button', { textContent: 'Refuse', onclick: () => answer(false) })));
   $('permissions').append(node);
 }
 
@@ -138,14 +138,14 @@ function card(c) {
 
 function render() {
   const { prusa, agent, busy } = state;
-  $('status').textContent = agent.state === 'starting' ? "Démarrage de l'agent…"
+  $('status').textContent = agent.state === 'starting' ? 'Starting the agent…'
     : prusa.state === 'online' ? [`PrusaSlicer ${prusa.version}`, prusa.printer].filter(Boolean).join(' · ')
-      : prusa.state === 'unauthorized' ? 'Clé API à renseigner' : 'PrusaSlicer non connecté';
+      : prusa.state === 'unauthorized' ? 'API key needed' : 'PrusaSlicer not connected';
   $('status').title = $('status').textContent;
-  const banner = prusa.state === 'unauthorized' ? 'PrusaSlicer refuse la clé API. Ouvrez Réglages pour la coller.'
-    : prusa.state !== 'online' ? 'Ouvrez PrusaSlicer 3 et activez son serveur MCP. Réglages explique comment.'
+  const banner = prusa.state === 'unauthorized' ? 'PrusaSlicer refuses the API key. Open Settings to paste it.'
+    : prusa.state !== 'online' ? 'Open PrusaSlicer 3 and enable its MCP server. Settings explains how.'
       : agent.state === 'error' ? agent.message
-        : prusa.dialog && prusa.dialog !== 'LoadingProgress' ? 'Une fenêtre est ouverte dans PrusaSlicer. Fermez-la pour permettre les modifications.' : '';
+        : prusa.dialog && prusa.dialog !== 'LoadingProgress' ? 'A dialog is open in PrusaSlicer. Close it to allow changes.' : '';
   $('banner').textContent = banner;
   $('banner').hidden = !banner;
   $('undo').disabled = prusa.state !== 'online' || !prusa.canUndo || busy;
@@ -166,9 +166,9 @@ function connect() {
   ws.onopen = () => { retry = 500; failures = 0; send({ type: 'auth', token }); };
   ws.onclose = (e) => {
     state = null;
-    $('status').textContent = 'Service arrêté';
+    $('status').textContent = 'Service stopped';
     if (e.code === 4001) {
-      $('banner').textContent = "Accès refusé. Rouvrez l'assistant depuis PrusaSlicer ou son raccourci.";
+      $('banner').textContent = 'Access denied. Reopen the assistant from PrusaSlicer or its shortcut.';
       $('banner').hidden = false;
       panel('restart');
       return;
@@ -208,18 +208,18 @@ $('input').onkeydown = (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); }
 };
 $('stop').onclick = () => send({ type: 'stop' });
-$('new').onclick = () => { if (!items.size || confirm('Effacer cette conversation ?')) send({ type: 'new' }); };
+$('new').onclick = () => { if (!items.size || confirm('Clear this conversation?')) send({ type: 'new' }); };
 $('undo').onclick = () => send({ type: 'undo' });
 $('mode').onchange = () => {
   const all = $('mode').value === 'all';
-  if (all && !confirm('Claude pourra supprimer des objets et écraser des fichiers sans demander. Continuer ?')) $('mode').value = state.mode;
+  if (all && !confirm('Claude will be able to delete objects and overwrite files without asking. Continue?')) $('mode').value = state.mode;
   else send({ type: 'mode', mode: $('mode').value });
 };
 document.querySelectorAll('.ideas button').forEach((b) => { b.onclick = () => { $('input').value = b.textContent; $('input').focus(); }; });
 $('settings-open').onclick = () => {
   $('url').value = state?.mcpUrl ?? '';
   $('key').value = '';
-  $('key').placeholder = state?.hasKey ? 'Déjà enregistrée' : '';
+  $('key').placeholder = state?.hasKey ? 'Already saved' : '';
   $('settings-error').textContent = '';
   $('settings').showModal();
 };
@@ -227,7 +227,7 @@ $('settings-close').onclick = () => { delete $('settings').dataset.waiting; $('s
 $('settings-form').onsubmit = (e) => {
   e.preventDefault();
   $('settings').dataset.waiting = '1';
-  $('settings-error').textContent = 'Connexion…';
+  $('settings-error').textContent = 'Connecting…';
   send({ type: 'connect', url: $('url').value, key: $('key').value });
   $('key').value = '';
 };
