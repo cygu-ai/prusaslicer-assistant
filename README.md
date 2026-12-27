@@ -1,56 +1,57 @@
-# Assistant IA pour PrusaSlicer 3
+# AI assistant for PrusaSlicer 3
 
-Un panneau de discussion à droite de PrusaSlicer. L'assistant voit le plateau, les objets et les réglages, et peut les modifier avec votre accord. Projet non officiel, sans lien avec Prusa Research.
+A chat panel on the right side of PrusaSlicer. The assistant sees the bed, the objects and the settings, and can change them with your approval. Unofficial project, not affiliated with Prusa Research.
 
-## Fonctionnement
+## How it works
 
 ```
-Panneau (C++, dans PrusaSlicer) → service local (Node) → agent ACP (Claude)
-                                        ↓
-                         serveur MCP officiel de PrusaSlicer
+Panel (C++, in PrusaSlicer) -> local service (Node) -> ACP agent (Claude)
+                                       |
+                                       v
+                       official MCP server of PrusaSlicer
 ```
 
-- PrusaSlicer 3 fournit déjà un serveur MCP pour les agents IA. L'assistant s'appuie sur lui.
-- Le panneau ne fait qu'afficher la page du service. Il tient dans deux fichiers, et trois petits ajouts dans le code de PrusaSlicer.
-- Le service demande votre accord avant chaque modification. L'agent n'a accès ni au terminal ni à vos fichiers, et ne reçoit jamais la clé MCP.
+- PrusaSlicer 3 already has an MCP server for AI agents. The assistant builds on it.
+- The panel only shows the page of the service. It takes two files, plus three small additions to the PrusaSlicer code.
+- By default, the service asks for your approval before each change. The agent has no access to the terminal or to your files, and never receives the MCP key.
 
 ## Installation (Windows)
 
-Il faut [Node.js](https://nodejs.org) 22 ou plus et un compte [Claude Console](https://platform.claude.com). L'assistant est gratuit, mais Anthropic vous facture l'utilisation de l'IA.
+You need [Node.js](https://nodejs.org) 22 or later and a [Claude Console](https://platform.claude.com) account. The assistant is free, but Anthropic bills you for the use of the AI.
 
-Dans le dossier du projet :
+In the project folder:
 
 ```powershell
 npm ci
 node src/main.mjs --register
 ```
 
-Connectez ensuite l'assistant à Anthropic, de l'une de ces deux façons :
+Then connect the assistant to Anthropic in one of these two ways:
 
-- **Par une page web, sans clé à copier.** Dans le dossier du projet, lancez la commande ci-dessous et connectez-vous à la Console dans la page qui s'ouvre. Cette connexion est partagée avec Claude Code et peut remplacer celle que vous y utilisez déjà.
+- **Through a web page, with no key to copy.** In the project folder, run the command below and sign in to the Console on the page that opens. This sign-in is shared with Claude Code and can replace the one you already use there.
 
   ```powershell
   node node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js --cli auth login --console
   ```
 
-- **Par une clé API**, créée dans la Console. Enregistrez-la dans une variable d'environnement Windows nommée `ANTHROPIC_API_KEY` (menu Démarrer → *Modifier les variables d'environnement pour votre compte*), puis redémarrez PrusaSlicer. Claude Code et les autres outils qui lisent cette variable utiliseront aussi cette clé. Ne la publiez jamais, par exemple dans un ticket ou une capture d'écran.
+- **With an API key** created in the Console. Save it in a Windows environment variable named `ANTHROPIC_API_KEY` (Start menu → *Edit environment variables for your account*), then restart PrusaSlicer. Claude Code and other tools that read this variable will use this key too. Never publish it, for example in an issue or a screenshot.
 
-Ce projet ne propose pas de connexion à un compte Claude.ai : [Anthropic demande de passer par la Console](https://code.claude.com/docs/en/legal-and-compliance) pour les applications de développeurs tiers.
+This project does not offer sign-in with a Claude.ai account: [Anthropic asks third-party developers to use the Console](https://code.claude.com/docs/en/legal-and-compliance) for their applications.
 
-Puis téléchargez PrusaSlicer avec le panneau dans les *Releases* de ce dépôt. Le programme n'est pas signé : Windows affiche un avertissement au premier lancement. Le bouton **IA** à droite, ou Ctrl+Maj+A, ouvre le panneau.
+Then download PrusaSlicer with the panel from the *Releases* of this repository. The program is not signed, so Windows shows a warning the first time you start it. The **AI** button on the right, or Ctrl+Shift+A, opens the panel.
 
-Avec le PrusaSlicer officiel, sans panneau : activez *Preferences → Services → Enable MCP server*, puis lancez `node src/main.mjs --open`.
+With the official PrusaSlicer, without the panel: turn on *Preferences → Services → Enable MCP server*, then run `node src/main.mjs --open`.
 
-## Nouvelles versions de PrusaSlicer
+## New PrusaSlicer versions
 
-Chaque nuit, GitHub cherche une nouvelle version 3.x (bêtas comprises, alphas exclues), y ajoute le panneau, la compile, l'ouvre, vérifie le panneau et les outils, puis la publie. En cas d'échec, un ticket est créé et les versions précédentes restent disponibles. GitHub suspend cette recherche après 60 jours sans activité dans le dépôt ; il se relance depuis l'onglet *Actions*.
+Every night, GitHub looks for a new 3.x version (betas included, alphas excluded), adds the panel, compiles it, opens it, checks the panel and the tools, then publishes it. If this fails, an issue is created and the earlier versions stay available. GitHub pauses this search after 60 days without activity in the repository; you can turn it back on from the *Actions* tab.
 
-Vérifier la version ouverte sur votre PC :
+To check the version that is open on your PC:
 
 ```powershell
 node src/selftest.mjs
 ```
 
-## Licence
+## License
 
-AGPL-3.0, comme PrusaSlicer. Les programmes publiés sont construits à partir de [prusa3d/PrusaSlicer](https://github.com/prusa3d/PrusaSlicer), à la version indiquée, modifié par `prusaslicer/apply.mjs`.
+AGPL-3.0, like PrusaSlicer. The published programs are built from [prusa3d/PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) at the version shown, changed by `prusaslicer/apply.mjs`.
