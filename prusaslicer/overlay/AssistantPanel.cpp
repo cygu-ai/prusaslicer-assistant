@@ -20,7 +20,6 @@
 
 #include "Slic3r/App/AppConfigInteractor.hpp"
 #include "Slic3r/App/AppServices.hpp"
-#include "Slic3r/App/Localization.hpp"
 #include "Slic3r/App/WX/StringConversions.hpp"
 #include "Slic3r/App/WX/WebView/WebView.hpp"
 #include "Slic3r/App/WX/WidgetsConfig.hpp"
@@ -34,11 +33,6 @@ constexpr int min_width        = 320;
 constexpr int min_content      = 640;
 constexpr int poll_interval_ms = 200;
 constexpr int max_polls        = 150; // 30 seconds
-
-wxString tr(const char* french, const char* english)
-{
-    return WX::from_u8(localization().active_language().rfind("fr", 0) == 0 ? french : english);
-}
 
 wxString agent_home()
 {
@@ -121,7 +115,7 @@ AssistantPanel::AssistantPanel(wxFrame* frame) :
     m_notice->SetBackgroundColour(background);
     m_message = new wxStaticText(m_notice, wxID_ANY, wxEmptyString);
     m_message->SetForegroundColour(foreground);
-    m_enable = new wxButton(m_notice, wxID_ANY, tr("Activer", "Enable"));
+    m_enable = new wxButton(m_notice, wxID_ANY, L"Enable");
     wxBoxSizer* notice_sizer = new wxBoxSizer(wxVERTICAL);
     notice_sizer->Add(m_message, wxSizerFlags().Expand().Border(wxALL, FromDIP(12)));
     notice_sizer->Add(m_enable, wxSizerFlags().Border(wxLEFT | wxRIGHT | wxBOTTOM, FromDIP(12)));
@@ -132,14 +126,14 @@ AssistantPanel::AssistantPanel(wxFrame* frame) :
     wxButton* button = new wxButton(
         this,
         wxID_ANY,
-        tr("IA", "AI"),
+        L"AI",
         wxDefaultPosition,
         wxSize(FromDIP(30), FromDIP(44)),
         wxBORDER_NONE
     );
     button->SetBackgroundColour(background);
     button->SetForegroundColour(foreground);
-    button->SetToolTip(tr("Assistant (Ctrl+Maj+A)", "Assistant (Ctrl+Shift+A)"));
+    button->SetToolTip(L"Assistant (Ctrl+Shift+A)");
 
     wxBoxSizer* sizer = new wxBoxSizer(wxHORIZONTAL);
     sizer->Add(m_sash, wxSizerFlags().Expand());
@@ -244,18 +238,15 @@ void AssistantPanel::update()
         AppServices::instance().mcp_server_status_model().status();
     if (status.state == Mcp::McpServerState::Off) {
         show_message(
-            tr("L'assistant a besoin du serveur MCP de PrusaSlicer. Il n'accepte que les "
-               "programmes de cet ordinateur.",
-               "The assistant needs the MCP server of PrusaSlicer. It only accepts programs on "
-               "this computer."),
+            L"The assistant needs the MCP server of PrusaSlicer. It only accepts programs on "
+            L"this computer.",
             true
         );
         return;
     }
     if (status.state == Mcp::McpServerState::Failed) {
         show_message(
-            tr("Le serveur MCP n'a pas démarré. Voyez Preferences, puis Services.",
-               "The MCP server did not start. See Preferences, then Services.")
+            L"The MCP server did not start. See Preferences, then Services."
         );
         return;
     }
@@ -277,8 +268,7 @@ void AssistantPanel::start_service()
     const std::vector<wxString> command = service_command();
     if (command.empty()) {
         show_message(
-            tr("Le service de l'assistant n'est pas installé.",
-               "The service of the assistant is not installed.")
+            L"The service of the assistant is not installed."
         );
         return;
     }
@@ -306,14 +296,13 @@ void AssistantPanel::start_service()
     if (wxExecute(argv.data(), wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE, nullptr, &environment) == 0) {
         SPDLOG_ERROR("The assistant service could not be started.");
         show_message(
-            tr("Le service de l'assistant n'a pas pu démarrer.",
-               "The service of the assistant could not be started.")
+            L"The service of the assistant could not be started."
         );
         return;
     }
 
     if (!m_web_view) {
-        show_message(tr("Démarrage de l'assistant…", "Starting the assistant…"));
+        show_message(L"Starting the assistant...");
     }
     m_poll_count = 0;
     m_poll_timer.Start(poll_interval_ms);
@@ -335,8 +324,7 @@ void AssistantPanel::on_poll()
     } else {
         SPDLOG_ERROR("The assistant service did not answer in time.");
         show_message(
-            tr("Le service de l'assistant ne répond pas. Fermez puis rouvrez ce panneau.",
-               "The service of the assistant does not answer. Close and reopen this panel.")
+            L"The service of the assistant does not answer. Close and reopen this panel."
         );
         m_linked_url.clear();
     }
@@ -351,8 +339,7 @@ void AssistantPanel::show_page(const wxString& service_url)
         wxWebView* web_view = WX::WebView::web_view_new();
         if (!web_view || !WX::WebView::web_view_create(web_view, m_body, url, {"assistant"})) {
             show_message(
-                tr("Le navigateur intégré n'a pas pu démarrer.",
-                   "The embedded web browser could not be started.")
+                L"The embedded web browser could not be started."
             );
             return;
         }
