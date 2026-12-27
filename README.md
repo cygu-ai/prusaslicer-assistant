@@ -16,16 +16,26 @@ Panneau (C++, dans PrusaSlicer) → service local (Node) → agent ACP (Claude)
 
 ## Installation (Windows)
 
-Il faut [Node.js](https://nodejs.org) 22 ou plus et votre propre clé API Anthropic, à créer dans la [Claude Console](https://platform.claude.com). L'assistant est gratuit, mais Anthropic vous facture l'utilisation de l'IA.
+Il faut [Node.js](https://nodejs.org) 22 ou plus et un compte [Claude Console](https://platform.claude.com). L'assistant est gratuit, mais Anthropic vous facture l'utilisation de l'IA.
 
-Enregistrez la clé dans une variable d'environnement Windows nommée `ANTHROPIC_API_KEY` (menu Démarrer → *Modifier les variables d'environnement pour votre compte*), puis redémarrez PrusaSlicer. Claude Code et les autres outils qui lisent cette variable utiliseront aussi cette clé. Ne la publiez jamais, par exemple dans un ticket ou une capture d'écran.
-
-Ce projet ne propose pas de connexion à un compte Claude.ai : [Anthropic demande une clé API](https://code.claude.com/docs/en/legal-and-compliance) pour les applications de développeurs tiers.
+Dans le dossier du projet :
 
 ```powershell
 npm ci
 node src/main.mjs --register
 ```
+
+Connectez ensuite l'assistant à Anthropic, de l'une de ces deux façons :
+
+- **Par une page web, sans clé à copier.** Dans le dossier du projet, lancez la commande ci-dessous et connectez-vous à la Console dans la page qui s'ouvre. Cette connexion est partagée avec Claude Code et peut remplacer celle que vous y utilisez déjà.
+
+  ```powershell
+  node node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js --cli auth login --console
+  ```
+
+- **Par une clé API**, créée dans la Console. Enregistrez-la dans une variable d'environnement Windows nommée `ANTHROPIC_API_KEY` (menu Démarrer → *Modifier les variables d'environnement pour votre compte*), puis redémarrez PrusaSlicer. Claude Code et les autres outils qui lisent cette variable utiliseront aussi cette clé. Ne la publiez jamais, par exemple dans un ticket ou une capture d'écran.
+
+Ce projet ne propose pas de connexion à un compte Claude.ai : [Anthropic demande de passer par la Console](https://code.claude.com/docs/en/legal-and-compliance) pour les applications de développeurs tiers.
 
 Puis téléchargez PrusaSlicer avec le panneau dans les *Releases* de ce dépôt. Le programme n'est pas signé : Windows affiche un avertissement au premier lancement. Le bouton **IA** à droite, ou Ctrl+Maj+A, ouvre le panneau.
 
