@@ -11,6 +11,7 @@ process.env.PRUSASLICER_AGENT_HOME = mkdtempSync(join(tmpdir(), 'psa-'));
 const { Service } = await import('../src/service.mjs');
 const { classify, decide } = await import('../src/policy.mjs');
 const { assertLoopback } = await import('../src/mcp.mjs');
+const { Gate } = await import('../src/gate.mjs');
 
 const hint = (readOnlyHint, destructiveHint) => ({ annotations: { readOnlyHint, destructiveHint } });
 const TOOLS = [
@@ -162,6 +163,41 @@ test('the conversation survives a page reload, the key is never sent to the page
   const h = await again.wait((m) => m.type === 'history');
   assert.deepEqual(h.items.map((i) => i.role), ['user', 'assistant']);
   assert.ok(!JSON.stringify([p.seen, again.seen]).includes(KEY));
+});
+
+test('guides are read by name, without consent and without PrusaSlicer', async () => {
+  const gate = new Gate(async () => ({ tools: new Map(TOOLS.map((t) => [t.name, t])) }));
+  let asked = 0;
+  gate.on('permission', ({ id }) => { asked++; gate.answer(id, false); });
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    await gate.handle(JSON.parse(body), req, res);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const rpc = async (method, params) => {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}`, {
+      method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    return JSON.parse((await res.text()).match(/\{.*\}/)[0]).result;
+  };
+  try {
+    const { tools } = await rpc('tools/list');
+    assert.equal(tools.length, TOOLS.length + 1);
+    const tool = tools.at(-1);
+    const names = tool.inputSchema.properties.skill.enum;
+    assert.deepEqual(names, ['check-before-print', 'choose-settings', 'compare-settings', 'fix-print-defects']);
+    gate.getMcp = async () => { throw new Error('offline'); };
+    const read = (skill) => rpc('tools/call', { name: tool.name, arguments: { skill } });
+    for (const n of names) {
+      const r = await read(n);
+      assert.ok(!r.isError && r.content[0].text.length > 500 && !r.content[0].text.startsWith('---'), n);
+    }
+    for (const bad of ['../README', 'check-before-print.md', '__proto__', undefined]) {
+      assert.equal((await read(bad)).isError, true);
+    }
+    assert.equal(asked, 0);
+  } finally { server.closeAllConnections(); server.close(); }
 });
 
 test('an agent that dies is reported and starts again', async () => {
