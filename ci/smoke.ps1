@@ -11,7 +11,7 @@ $utf8 = New-Object Text.UTF8Encoding $false
 [IO.File]::WriteAllText("$work\home\panel.json", '{"open":true,"width":420}', $utf8)
 $settings = @{
     initialized = $true; mcp_server_enabled = $true; mcp_server_require_key = $false; mcp_server_port = 16193
-    enable_preset_update = $false; enable_version_check = $false; sentry = $false; translation_language = 'fr'
+    enable_preset_update = $false; enable_version_check = $false; sentry = $false; translation_language = 'en'
 }
 # PrusaSlicer ignores the whole file when a part is missing.
 $advanced = @{ printer_favorite_presets = @(); material_favorite_presets = @(); recent_projects = @(); pinned_dialogs = @{} }
@@ -27,7 +27,7 @@ function Save-Screen($name) {
         $g.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size)
         $image.Save("$Shots\$name.png")
         $g.Dispose(); $image.Dispose()
-    } catch { Write-Host "Pas de capture : $_" }
+    } catch { Write-Host "No screenshot: $_" }
 }
 
 # PrusaSlicer 3.0 beta reads --sw-renderer but does nothing with it, and the Mesa of its package (2016)
@@ -66,11 +66,11 @@ try {
         if ($ps.HasExited) { break }
         Start-Sleep 1
     }
-    if ($clients -gt 0) { Write-Host 'ok     panneau connecté au service' }
-    else { Write-Host 'ÉCHEC  le panneau ne s''est pas connecté'; $failed = $true }
+    if ($clients -gt 0) { Write-Host 'ok     panel connected to the service' }
+    else { Write-Host 'FAILED the panel did not connect'; $failed = $true }
     Start-Sleep 2
-    Save-Screen 'panneau'
-    if ($ps.HasExited) { Write-Host "ÉCHEC  PrusaSlicer s'est arrêté (code $($ps.ExitCode))"; $failed = $true }
+    Save-Screen 'panel'
+    if ($ps.HasExited) { Write-Host "FAILED PrusaSlicer stopped (code $($ps.ExitCode))"; $failed = $true }
 } finally {
     if (-not $ps.HasExited) { $ps.Kill(); $ps.WaitForExit() }
     if ($software) { Remove-Item $software -Force -ErrorAction Continue }
