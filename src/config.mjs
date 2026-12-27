@@ -25,7 +25,7 @@ export function readPrivate(name) {
 export function loadConfig() {
   const c = { ...DEFAULTS, ...readPrivate('config.json') };
   try { assertLoopback(c.mcpUrl); } catch { c.mcpUrl = DEFAULTS.mcpUrl; }
-  // "Tout" is never restored: it has to be chosen again after each start.
+  // "All" is never restored: it has to be chosen again after each start.
   if (!MODES.includes(c.mode) || c.mode === 'all') c.mode = 'ask';
   return c;
 }
@@ -36,14 +36,14 @@ function powershell(script, input) {
   return new Promise((resolve, reject) => {
     const p = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script],
       { windowsHide: true, timeout: 20000 },
-      (err, out) => (err ? reject(new Error('Chiffrement Windows indisponible.')) : resolve(out.trim())));
+      (err, out) => (err ? reject(new Error('Windows encryption is not available.')) : resolve(out.trim())));
     p.stdin.on('error', () => {});
     p.stdin.end(input); // through stdin: a command line can be read by other programs
   });
 }
 
 export function protect(secret) {
-  if (process.platform !== 'win32') throw new Error('La clé ne peut être enregistrée que sous Windows.');
+  if (process.platform !== 'win32') throw new Error('The key can only be saved on Windows.');
   return powershell('$s=[Console]::In.ReadToEnd(); ConvertTo-SecureString $s -AsPlainText -Force | ConvertFrom-SecureString', secret);
 }
 

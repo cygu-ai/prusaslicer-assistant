@@ -47,12 +47,12 @@ export class Gate extends EventEmitter {
   async #call({ name, arguments: args = {} }, signal) {
     let mcp;
     try { mcp = await this.getMcp(); } catch (e) { return text(e.message); }
-    if (!mcp.tools.has(name)) return text(`Outil inconnu : ${name}`);
+    if (!mcp.tools.has(name)) return text(`Unknown tool: ${name}`);
     const verdict = decide(this.mode, `mcp__${MCP_NAME}__${name}`, mcp.tools);
     if (verdict !== 'allow' && !(await this.#ask(name, args, mcp.tools, signal))) {
-      return text("L'utilisateur a refusé cette action. N'insiste pas : demande-lui ce qu'il préfère.");
+      return text('The user refused this action. Do not insist: ask them what they prefer.');
     }
-    if (signal.aborted) return text('Annulé.');
+    if (signal.aborted) return text('Cancelled.');
     try {
       return await mcp.request('tools/call', { name, arguments: args }, 600000);
     } catch (e) {

@@ -21,7 +21,7 @@ export class Service {
   #agentToken = randomBytes(32).toString('hex');
   #sockets = new Set(); #items = []; #nextItem = 0; #busy = false; #turn = 0;
   #mcp = null; #connecting = null; #key = null; #timer; #starting = null;
-  #prusa = { state: 'offline', message: 'Connexion…' };
+  #prusa = { state: 'offline', message: 'Connecting…' };
   #agentState = { state: 'idle' };
 
   constructor({ config = loadConfig(), agentCommand, idleMs = 0, onIdle } = {}) {
@@ -113,7 +113,7 @@ export class Service {
   #onTool(u) {
     let item = this.#items.find((i) => i.callId === u.toolCallId);
     if (!item) {
-      const name = prusaToolName(u._meta?.claudeCode?.toolName ?? u.name) ?? u.title ?? 'outil';
+      const name = prusaToolName(u._meta?.claudeCode?.toolName ?? u.name) ?? u.title ?? 'tool';
       item = this.#add({ role: 'tool', callId: u.toolCallId, name, title: this.#mcp?.tools.get(name)?.title ?? name, status: 'pending', images: [] });
     }
     if (u.status) item.status = u.status;
@@ -173,7 +173,7 @@ export class Service {
       await this.#ensureAgent();
       if (turn !== this.#turn || !this.#busy) return;
       const r = await this.agent.prompt(text);
-      if (turn === this.#turn && r.stopReason === 'cancelled') this.#add({ role: 'notice', text: 'Arrêté.' });
+      if (turn === this.#turn && r.stopReason === 'cancelled') this.#add({ role: 'notice', text: 'Stopped.' });
     } catch (e) {
       if (turn === this.#turn) this.#add({ role: 'notice', error: true, text: explain(e) });
     } finally {
@@ -345,7 +345,7 @@ const flat = (options = []) => options.flatMap((o) => o.options ?? [o]).map((o) 
 function explain(e) {
   const m = e?.message ?? String(e);
   return /auth|login|logged/i.test(m)
-    ? `Connexion à Claude refusée. Connectez-vous à Anthropic Console par la page web ou vérifiez votre clé API (ANTHROPIC_API_KEY), puis relancez l'assistant. Les étapes sont dans le README, partie Installation. (${m})` : m;
+    ? `Claude refused the connection. Sign in to the Anthropic Console through the web page or check your API key (ANTHROPIC_API_KEY), then restart the assistant. The steps are in the README, under Installation. (${m})` : m;
 }
 
 async function readBody(req, limit = 8 << 20) {

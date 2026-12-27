@@ -26,17 +26,17 @@ async function check(name, run) {
     console.log(`ok     ${name}${note ? ` (${note})` : ''}`);
   } catch (e) {
     failed++;
-    console.log(`ÉCHEC  ${name} : ${e.message}`);
+    console.log(`FAILED ${name}: ${e.message}`);
   }
 }
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 
-await check('connexion', async () => {
+await check('connection', async () => {
   const end = Date.now() + Number(opt.wait) * 1000;
   for (;;) {
     try {
       mcp = await new McpClient({ url: opt.url ?? config.mcpUrl, key }).connect();
-      return `${mcp.serverInfo.name} ${mcp.serverInfo.version}, ${mcp.tools.size} outils`;
+      return `${mcp.serverInfo.name} ${mcp.serverInfo.version}, ${mcp.tools.size} tools`;
     } catch (e) {
       if (e.code !== 'unreachable' || Date.now() >= end) throw e;
       await new Promise((r) => setTimeout(r, 1000));
@@ -44,30 +44,30 @@ await check('connexion', async () => {
   }
 });
 if (mcp) {
-  await check('outils et indications', () => {
+  await check('tools and hints', () => {
     for (const [name, kind] of Object.entries(NEEDED)) {
-      expect(mcp.tools.has(name), `${name} a disparu`);
+      expect(mcp.tools.has(name), `${name} is gone`);
       const now = classify(mcp.tools.get(name));
       // Stricter than before is safe: the user is only asked more often.
-      expect(['read', 'edit', 'destructive'].indexOf(now) >= ['read', 'edit', 'destructive'].indexOf(kind), `${name} est devenu "${now}"`);
+      expect(['read', 'edit', 'destructive'].indexOf(now) >= ['read', 'edit', 'destructive'].indexOf(kind), `${name} became "${now}"`);
     }
   });
-  await check('lecture', async () => {
+  await check('read', async () => {
     const s = await mcp.call('get_state');
-    expect(Array.isArray(s.printer_groups), 'état sans imprimante');
+    expect(Array.isArray(s.printer_groups), 'state without a printer');
     const o = await mcp.call('get_config', { keys: ['fill_density'] });
-    expect(o.options?.[0]?.value !== undefined, 'réglage illisible');
+    expect(o.options?.[0]?.value !== undefined, 'unreadable setting');
   });
   if (opt.edit) {
-    await check('modification, découpe et annulation', async () => {
+    await check('edit, slice and undo', async () => {
       const count = async () => (await mcp.call('get_objects')).total_object_count;
-      expect((await count()) === 0, "le plateau n'est pas vide, rien n'a été modifié");
+      expect((await count()) === 0, 'the bed is not empty, nothing was changed');
       await mcp.call('add_shape', { shape: 'cube' });
-      expect((await count()) === 1, "le cube n'est pas apparu");
+      expect((await count()) === 1, 'the cube did not appear');
       const r = await mcp.call('slice', {}, 300000);
       await mcp.call('undo');
-      expect((await count()) === 0, "le cube est resté après l'annulation");
-      expect(r.estimated_print_time_seconds > 0, 'pas de temps estimé');
+      expect((await count()) === 0, 'the cube is still there after the undo');
+      expect(r.estimated_print_time_seconds > 0, 'no estimated time');
       return `${Math.round(r.estimated_print_time_seconds / 60)} min, ${r.filament_used_g?.toFixed(1)} g`;
     });
   }

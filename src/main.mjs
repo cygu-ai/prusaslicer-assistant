@@ -17,7 +17,7 @@ const { values: opt } = parseArgs({
 
 if (opt.register) {
   writePrivate('install.json', { node: process.execPath, script: fileURLToPath(import.meta.url) });
-  console.log(`Service enregistré dans ${join(stateDir(), 'install.json')}`);
+  console.log(`Service registered in ${join(stateDir(), 'install.json')}`);
   process.exit(0);
 }
 

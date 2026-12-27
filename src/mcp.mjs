@@ -14,7 +14,7 @@ export class McpError extends Error {
 export function assertLoopback(url) {
   const u = new URL(url);
   if (u.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) {
-    throw new McpError(`Adresse refusée, elle n'est pas locale : ${u.host}`, 'protocol');
+    throw new McpError(`Address refused, it is not local: ${u.host}`, 'protocol');
   }
   return u.href;
 }
@@ -45,11 +45,11 @@ export class McpClient {
         signal: AbortSignal.timeout(timeout),
       });
     } catch (e) {
-      throw new McpError(`PrusaSlicer ne répond pas (${e.name}).`, 'unreachable');
+      throw new McpError(`PrusaSlicer does not answer (${e.name}).`, 'unreachable');
     }
     if (res.status === 401 || res.status === 403) {
       await res.body?.cancel();
-      throw new McpError('Clé API refusée par PrusaSlicer.', 'unauthorized');
+      throw new McpError('PrusaSlicer refused the API key.', 'unauthorized');
     }
     this.#session = res.headers.get('mcp-session-id') ?? this.#session;
     return res;
@@ -66,10 +66,10 @@ export class McpClient {
       let msg;
       try { msg = JSON.parse(c); } catch { continue; }
       if (msg.id !== id) continue;
-      if (msg.error) throw new McpError(msg.error.message ?? 'Erreur MCP', 'protocol');
+      if (msg.error) throw new McpError(msg.error.message ?? 'MCP error', 'protocol');
       return msg.result;
     }
-    throw new McpError(`Réponse MCP illisible (HTTP ${res.status}).`, 'protocol');
+    throw new McpError(`Unreadable MCP answer (HTTP ${res.status}).`, 'protocol');
   }
 
   async connect() {
@@ -95,7 +95,7 @@ export class McpClient {
   async call(name, args = {}, timeout = 60000) {
     const r = await this.request('tools/call', { name, arguments: args }, timeout);
     const text = (r.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
-    if (r.isError) throw new McpError(text || `${name} a échoué.`, 'protocol');
+    if (r.isError) throw new McpError(text || `${name} failed.`, 'protocol');
     try { return JSON.parse(text); } catch { return text; }
   }
 }
