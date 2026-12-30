@@ -2,6 +2,8 @@
 
 A chat panel on the right side of PrusaSlicer. The assistant sees the bed, the objects and the settings, and can change them with your approval. Unofficial project, not affiliated with Prusa Research.
 
+**Website, with screenshots and downloads: [slicer-assistant.pages.dev](https://slicer-assistant.pages.dev)**
+
 ## How it works
 
 ```
